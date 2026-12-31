@@ -1,0 +1,1416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Password Vault</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#e7ebef; --surface:#f7f9fa; --surface2:#eef2f5; --ink:#141b23; --muted:#5a6774;
+    --line:#ccd5dd; --steel:#1c2836; --steel-ink:#eef3f8; --brass:#a9741f; --brass-bright:#c98f2e;
+    --brass-soft:#f3e7cf; --green:#14713f; --green-soft:#dcf0e2; --red:#b3261e; --red-soft:#f9e0de;
+    --amber:#9a6206; --amber-soft:#f7ead0; --shadow:0 18px 44px rgba(20,32,46,.16);
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c1219; --surface:#141d28; --surface2:#1a2634; --ink:#e9eff5; --muted:#95a5b5;
+      --line:#2a3949; --steel:#0a0f16; --steel-ink:#eef3f8; --brass:#d9a441; --brass-bright:#eab54f;
+      --brass-soft:#33270f; --green:#4cc07a; --green-soft:#123324; --red:#f08a82; --red-soft:#3d1a17;
+      --amber:#e0aa4e; --amber-soft:#372a10; --shadow:0 18px 44px rgba(0,0,0,.5);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    background-image:radial-gradient(var(--line) 1px,transparent 1.1px);
+    background-size:26px 26px;
+  }
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  button,input:not([type="range"]),select{min-height:2.75rem}
+  :focus-visible{outline:3px solid var(--brass-bright);outline-offset:2px;border-radius:6px}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 64px}
+  .mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+  [hidden]{display:none !important}
+
+  /* ---------- buttons & fields ---------- */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    border:1px solid var(--line);background:var(--surface);color:var(--ink);
+    border-radius:11px;padding:10px 16px;font-weight:600;font-size:.95rem;
+    transition:transform .08s ease,background .15s ease,border-color .15s ease;
+  }
+  .btn:hover{border-color:var(--muted)}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--brass-bright);border-color:var(--brass-bright);color:#1d1503}
+  .btn.primary:hover{background:var(--brass);border-color:var(--brass);color:#fff8ea}
+  .btn.steel{background:var(--steel);border-color:var(--steel);color:var(--steel-ink)}
+  .btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+  .btn.ghost{background:transparent}
+  .btn.small{padding:7px 12px;font-size:.87rem;min-height:2.5rem;border-radius:9px}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn svg{width:17px;height:17px;flex:none}
+  label.field{display:block;margin:0 0 14px}
+  label.field>span{display:block;font-size:.85rem;font-weight:600;margin-bottom:6px}
+  .input-wrap{position:relative}
+  input[type="text"],input[type="password"],input[type="url"],input[type="search"],select,textarea{
+    width:100%;border:1px solid var(--line);background:var(--surface);border-radius:11px;
+    padding:11px 13px;font-size:1rem;
+  }
+  textarea{resize:vertical;min-height:74px}
+  input::placeholder,textarea::placeholder{color:var(--muted)}
+  .input-wrap input{padding-right:48px}
+  .eye-btn{
+    position:absolute;right:4px;top:50%;transform:translateY(-50%);
+    width:40px;height:40px;border:0;background:transparent;border-radius:9px;
+    display:grid;place-items:center;color:var(--muted);
+  }
+  .eye-btn svg{width:20px;height:20px}
+  .hint{font-size:.83rem;color:var(--muted);line-height:1.45}
+  .error{
+    background:var(--red-soft);color:var(--red);border:1px solid var(--red);
+    border-radius:11px;padding:11px 14px;font-size:.9rem;font-weight:500;margin:0 0 14px;
+  }
+  .shake{animation:shake .4s ease}
+  @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+  /* ---------- strength meter ---------- */
+  .meter{display:flex;gap:5px;margin:9px 0 5px}
+  .meter i{height:7px;flex:1;border-radius:99px;background:var(--line);transition:background .2s}
+  .meter[data-score="0"] i.on{background:var(--red)}
+  .meter[data-score="1"] i.on{background:#d2691e}
+  .meter[data-score="2"] i.on{background:var(--brass-bright)}
+  .meter[data-score="3"] i.on{background:#3d9d63}
+  .meter[data-score="4"] i.on{background:var(--green)}
+  .meter-label{font-size:.82rem;color:var(--muted);display:flex;justify-content:space-between;gap:10px}
+  .meter-label b{color:var(--ink)}
+
+  /* ---------- locked view ---------- */
+  .locked-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:34px;align-items:center;min-height:calc(100vh - 120px)}
+  .dial-zone{text-align:left}
+  .dial-wrap{width:min(300px,72vw);margin:0 0 8px;position:relative}
+  .dial-wrap svg{width:100%;height:auto;display:block}
+  .dial-rotor{transform-origin:50% 50%;animation:spin 70s linear infinite}
+  .dial-wrap.unlocking .dial-rotor{animation:spin 1.1s cubic-bezier(.2,.8,.3,1) 1}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  h1{font-size:clamp(2rem,4.6vw,3.1rem);line-height:1.08;margin:14px 0 12px;letter-spacing:-.02em}
+  h1 .brass{color:var(--brass)}
+  .lede{font-size:1.06rem;line-height:1.6;color:var(--muted);max-width:34rem;margin:0 0 22px}
+  .proof-list{list-style:none;margin:0;padding:0;display:grid;gap:12px;max-width:34rem}
+  .proof-list li{display:flex;gap:12px;align-items:flex-start;line-height:1.5;font-size:.96rem}
+  .proof-list .ic{
+    flex:none;width:36px;height:36px;border-radius:10px;background:var(--surface);
+    border:1px solid var(--line);display:grid;place-items:center;color:var(--brass);
+  }
+  .proof-list .ic svg{width:19px;height:19px}
+  .proof-list b{display:block}
+  .proof-list span{color:var(--muted)}
+  .selftest{margin-top:22px;display:inline-flex;align-items:center;gap:8px;font-size:.85rem;
+    background:var(--green-soft);color:var(--green);border-radius:99px;padding:7px 13px;font-weight:600}
+  .selftest.bad{background:var(--red-soft);color:var(--red)}
+  .selftest .dot{width:8px;height:8px;border-radius:99px;background:currentColor}
+
+  .auth-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:24px}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--surface2);border:1px solid var(--line);border-radius:13px;padding:5px;margin-bottom:20px}
+  .tabs button{border:0;background:transparent;border-radius:9px;font-weight:600;color:var(--muted);padding:9px 8px}
+  .tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+  .auth-card h2{margin:0 0 6px;font-size:1.3rem}
+  .auth-card .sub{color:var(--muted);line-height:1.55;margin:0 0 18px;font-size:.94rem}
+  .warn-box{background:var(--amber-soft);border:1px solid var(--amber);color:var(--ink);
+    border-radius:12px;padding:12px 14px;font-size:.88rem;line-height:1.55;margin:0 0 16px}
+  .warn-box b{color:var(--amber)}
+  .dropzone{
+    border:2px dashed var(--line);border-radius:14px;padding:22px 16px;text-align:center;
+    color:var(--muted);margin-bottom:14px;transition:border-color .15s,background .15s;cursor:pointer;
+    display:block;width:100%;background:transparent;
+  }
+  .dropzone:hover,.dropzone.drag{border-color:var(--brass-bright);background:var(--brass-soft);color:var(--ink)}
+  .dropzone svg{width:30px;height:30px;margin-bottom:8px;color:var(--brass)}
+  .dropzone b{display:block;color:var(--ink);margin-bottom:3px}
+  .dropzone .fname{font-family:"IBM Plex Mono",monospace;font-size:.83rem;word-break:break-all}
+  .full{width:100%}
+  .session-note{margin-top:16px;font-size:.85rem;color:var(--muted);line-height:1.55;
+    border-top:1px solid var(--line);padding-top:14px}
+
+  /* ---------- vault view ---------- */
+  .toolbar{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+    background:var(--steel);color:var(--steel-ink);border-radius:16px;padding:14px 16px;margin-bottom:16px;
+  }
+  .status-pill{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:.92rem}
+  .status-pill .dot{width:9px;height:9px;border-radius:99px;background:#4cc07a;box-shadow:0 0 0 4px rgba(76,192,122,.22)}
+  .countdown{font-family:"IBM Plex Mono",monospace;font-size:.88rem;opacity:.85}
+  .countdown.urgent{color:#ffb3ab;opacity:1;font-weight:600}
+  .toolbar .spacer{flex:1}
+  .toolbar label{font-size:.85rem;display:inline-flex;align-items:center;gap:8px}
+  .toolbar select{width:auto;background:rgba(255,255,255,.08);color:var(--steel-ink);border-color:rgba(255,255,255,.25);padding:8px 10px;min-height:2.5rem}
+  .toolbar select option{color:#141b23}
+  .toolbar .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25);color:var(--steel-ink)}
+  .toolbar .btn.primary{background:var(--brass-bright);border-color:var(--brass-bright);color:#1d1503}
+  .dirty-banner{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+    background:var(--amber-soft);border:1px solid var(--amber);border-radius:14px;
+    padding:12px 16px;margin-bottom:16px;font-size:.92rem;line-height:1.5;
+  }
+  .vault-grid{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:20px;align-items:start}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .stat .n{font-size:1.65rem;font-weight:700;line-height:1;font-family:"IBM Plex Mono",monospace}
+  .stat .t{color:var(--muted);font-size:.83rem;margin-top:5px}
+  .stat.alert .n{color:var(--red)}
+  .search-row{display:flex;gap:10px;margin-bottom:12px}
+  .search-box{position:relative;flex:1}
+  .search-box svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:19px;height:19px;color:var(--muted);pointer-events:none}
+  .search-box input{padding-left:42px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .chip{
+    border:1px solid var(--line);background:var(--surface);border-radius:99px;
+    padding:8px 14px;font-weight:600;font-size:.87rem;min-height:2.5rem;color:var(--muted);
+  }
+  .chip[aria-pressed="true"]{background:var(--steel);border-color:var(--steel);color:var(--steel-ink)}
+  .list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+  .list-head h2{font-size:1.1rem;margin:0}
+  .list-head select{width:auto;padding:8px 10px;min-height:2.5rem;font-size:.9rem}
+
+  .entry{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;margin-bottom:12px;
+  }
+  .entry-top{display:flex;gap:13px;align-items:flex-start}
+  .monogram{
+    flex:none;width:46px;height:46px;border-radius:13px;display:grid;place-items:center;
+    font-weight:700;font-size:1.15rem;color:#fff;font-family:"IBM Plex Mono",monospace;
+  }
+  .entry-main{flex:1;min-width:0}
+  .entry-title{font-weight:700;font-size:1.05rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .entry-title a{color:inherit;text-decoration:none}
+  .entry-title a:hover{text-decoration:underline}
+  .cat-tag{font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+    background:var(--surface2);border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:3px 9px}
+  .entry-user{color:var(--muted);font-size:.92rem;margin-top:2px;word-break:break-all}
+  .entry-pass{font-family:"IBM Plex Mono",monospace;font-size:.95rem;margin-top:7px;word-break:break-all}
+  .entry-notes{color:var(--muted);font-size:.88rem;line-height:1.5;margin-top:8px;white-space:pre-wrap;word-break:break-word}
+  .entry-meta{color:var(--muted);font-size:.78rem;margin-top:9px;display:flex;gap:12px;flex-wrap:wrap}
+  .badge{font-weight:700}
+  .badge.weak{color:var(--red)} .badge.fair{color:var(--amber)} .badge.good{color:var(--green)}
+  .icon-btn{
+    flex:none;width:42px;height:42px;border-radius:11px;border:1px solid var(--line);
+    background:var(--surface);display:grid;place-items:center;color:var(--muted);
+  }
+  .icon-btn:hover{color:var(--ink);border-color:var(--muted)}
+  .icon-btn svg{width:19px;height:19px}
+  .icon-btn.fav[aria-pressed="true"]{color:var(--brass);border-color:var(--brass-bright);background:var(--brass-soft)}
+  .entry-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}
+  .empty{
+    text-align:center;background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius);
+    padding:44px 22px;color:var(--muted);line-height:1.6;
+  }
+  .empty svg{width:44px;height:44px;color:var(--brass);margin-bottom:10px}
+  .empty h3{color:var(--ink);margin:0 0 6px;font-size:1.15rem}
+  .empty p{margin:0 auto 18px;max-width:26rem}
+
+  /* ---------- aside cards ---------- */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+  .card h2{font-size:1.08rem;margin:0 0 4px;display:flex;align-items:center;gap:9px}
+  .card h2 svg{width:20px;height:20px;color:var(--brass)}
+  .card .sub{color:var(--muted);font-size:.88rem;line-height:1.55;margin:0 0 16px}
+  .gen-output{
+    font-family:"IBM Plex Mono",monospace;font-size:1rem;word-break:break-all;line-height:1.55;
+    background:var(--steel);color:#f3d9a0;border-radius:12px;padding:15px;min-height:64px;
+    display:flex;align-items:center;
+  }
+  .gen-row{display:flex;gap:8px;margin-top:10px}
+  .gen-row .btn{flex:1}
+  .slider-row{display:flex;align-items:center;gap:12px;margin:16px 0 4px}
+  .slider-row label{font-size:.88rem;font-weight:600;flex:none}
+  .slider-row output{font-family:"IBM Plex Mono",monospace;font-weight:600;min-width:2ch;text-align:right}
+  input[type="range"]{flex:1;accent-color:var(--brass-bright);height:36px}
+  .toggles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 4px}
+  .toggle{
+    border:1px solid var(--line);background:var(--surface2);border-radius:11px;padding:10px;
+    font-weight:600;font-size:.88rem;color:var(--muted);min-height:2.75rem;
+  }
+  .toggle[aria-pressed="true"]{background:var(--brass-soft);border-color:var(--brass-bright);color:var(--ink)}
+  .toggle .mono{color:var(--brass);margin-right:5px}
+  .how{list-style:none;margin:0;padding:0;display:grid;gap:13px;font-size:.9rem;line-height:1.55}
+  .how li{display:flex;gap:11px}
+  .how .step{
+    flex:none;width:26px;height:26px;border-radius:99px;background:var(--steel);color:var(--steel-ink);
+    display:grid;place-items:center;font-size:.8rem;font-weight:700;font-family:"IBM Plex Mono",monospace;margin-top:1px;
+  }
+  .how span{color:var(--muted)} .how b{color:var(--ink)}
+
+  /* ---------- modal & toast ---------- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(8,13,20,.62);z-index:50;
+    display:grid;place-items:end center;padding:0;
+  }
+  @media(min-width:640px){.overlay{place-items:center;padding:22px}}
+  .modal{
+    background:var(--surface);width:100%;max-width:560px;max-height:92dvh;overflow:auto;
+    border-radius:20px 20px 0 0;padding:24px;
+    padding-bottom:calc(24px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  }
+  @media(min-width:640px){.modal{border-radius:20px;padding-bottom:24px}}
+  .modal h2{margin:0 0 4px;font-size:1.3rem}
+  .modal .sub{color:var(--muted);margin:0 0 18px;line-height:1.55;font-size:.93rem}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+  .form-grid .span2{grid-column:span 2}
+  .modal-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+  .modal-actions .btn{flex:1;min-width:130px}
+  .pw-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .toast{
+    position:fixed;left:50%;transform:translate(-50%,16px);z-index:60;
+    bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    background:var(--steel);color:var(--steel-ink);border-radius:13px;padding:13px 18px;
+    font-weight:600;font-size:.93rem;box-shadow:var(--shadow);opacity:0;pointer-events:none;
+    transition:opacity .2s,transform .2s;max-width:min(92vw,480px);text-align:center;line-height:1.45;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  @media(max-width:920px){
+    .locked-grid{grid-template-columns:1fr;min-height:0;gap:26px}
+    .auth-card{order:-1}
+    .dial-wrap{width:190px}
+    .vault-grid{grid-template-columns:1fr}
+    .wrap{padding:20px 14px 56px}
+  }
+  @media(max-width:560px){
+    .form-grid{grid-template-columns:1fr}
+    .form-grid .span2{grid-column:span 1}
+    .stats{grid-template-columns:repeat(3,1fr);gap:8px}
+    .stat{padding:11px 12px}.stat .n{font-size:1.3rem}
+    .search-row{flex-direction:column}
+    .toolbar .spacer{display:none}
+    .auth-card{padding:19px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .dial-rotor,.dial-wrap.unlocking .dial-rotor{animation:none}
+    .shake{animation:none}
+    *{transition:none !important}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <!-- ================= LOCKED ================= -->
+  <section id="lockedView" class="locked-grid" aria-label="Unlock vault">
+    <div class="dial-zone">
+      <div class="dial-wrap" id="dialWrap" aria-hidden="true">
+        <svg viewBox="0 0 200 200" role="img">
+          <circle cx="100" cy="100" r="96" fill="var(--steel)"/>
+          <circle cx="100" cy="100" r="96" fill="none" stroke="var(--line)" stroke-width="1.5"/>
+          <g class="dial-rotor" id="dialRotor"></g>
+          <circle cx="100" cy="100" r="46" fill="none" stroke="var(--brass-bright)" stroke-width="2.5"/>
+          <circle cx="100" cy="100" r="38" fill="rgba(255,255,255,.05)"/>
+          <g transform="translate(100 100)" fill="none" stroke="#f3d9a0" stroke-width="4" stroke-linecap="round">
+            <rect x="-15" y="-2" width="30" height="24" rx="5" fill="#f3d9a0" stroke="none"/>
+            <path d="M-9 -2 v-7 a9 9 0 0 1 18 0 v7"/>
+            <circle cx="0" cy="9" r="3.4" fill="var(--steel)" stroke="none"/>
+          </g>
+          <path d="M100 6 l7 13 h-14 z" fill="var(--brass-bright)"/>
+        </svg>
+      </div>
+      <h1>Your secrets,<br><span class="brass">sealed with maths.</span></h1>
+      <p class="lede">A real encrypted vault that runs entirely in your browser — the same
+        building blocks real password managers use, with no account and no server.</p>
+      <ul class="proof-list">
+        <li>
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="15" r="5"/><path d="M11.5 11.5 21 2M16 7l3 3M13.5 9.5l2.5 2.5"/></svg></span>
+          <span><b>Master password → key</b><span>PBKDF2-HMAC-SHA-256, 310,000 rounds, random salt. Your password itself is never stored.</span></span>
+        </li>
+        <li>
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+          <span><b>AES-GCM-256 encryption</b><span>Every backup is sealed with a fresh random IV. A wrong password fails the authentication tag — no partial opens.</span></span>
+        </li>
+        <li>
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+          <span><b>Zero knowledge</b><span>Nothing leaves this tab. The encrypted backup file is yours to keep — only your master password opens it.</span></span>
+        </li>
+      </ul>
+      <p class="selftest" id="selfTest"><span class="dot"></span><span>Running WebCrypto self-test…</span></p>
+    </div>
+
+    <div class="auth-card" id="authCard">
+      <div class="tabs" role="tablist" aria-label="Vault access">
+        <button type="button" role="tab" id="tabCreate" aria-selected="true">Create new vault</button>
+        <button type="button" role="tab" id="tabOpen" aria-selected="false">Open backup</button>
+      </div>
+
+      <form id="createForm" novalidate>
+        <h2>Set your master password</h2>
+        <p class="sub">This one password derives the key that seals everything. A long passphrase
+          you can remember beats a short jumble you can't.</p>
+        <p class="error" id="createError" hidden></p>
+        <label class="field"><span>Master password</span>
+          <span class="input-wrap">
+            <input type="password" id="createPw" autocomplete="new-password" placeholder="e.g. mango train window galaxy 7">
+            <button type="button" class="eye-btn" data-eye="createPw" aria-label="Show master password"></button>
+          </span>
+        </label>
+        <div class="meter" id="createMeter" data-score="0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <p class="meter-label"><span>Strength: <b id="createStrength">—</b></span><span class="mono" id="createBits"></span></p>
+        <label class="field" style="margin-top:14px"><span>Confirm master password</span>
+          <span class="input-wrap">
+            <input type="password" id="createPw2" autocomplete="new-password" placeholder="Type it again">
+            <button type="button" class="eye-btn" data-eye="createPw2" aria-label="Show confirmation password"></button>
+          </span>
+        </label>
+        <p class="warn-box"><b>There is no reset.</b> Forget this password and the vault cannot be
+          opened — by you, by us, by anyone. That's the point of real encryption.</p>
+        <button type="submit" class="btn primary full" id="createBtn">Create vault &amp; unlock</button>
+      </form>
+
+      <form id="openForm" novalidate hidden>
+        <h2>Open your encrypted backup</h2>
+        <p class="sub">Pick the <span class="mono">.vault.json</span> file you exported, then enter
+          the master password that sealed it.</p>
+        <p class="error" id="openError" hidden></p>
+        <button type="button" class="dropzone" id="dropZone">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          <b id="dropTitle">Tap to choose backup file</b>
+          <span class="fname" id="dropName">or drag &amp; drop it here</span>
+        </button>
+        <input type="file" id="fileInput" accept=".json,.vault,application/json" hidden>
+        <label class="field"><span>Master password</span>
+          <span class="input-wrap">
+            <input type="password" id="openPw" autocomplete="current-password" placeholder="The password that sealed this backup">
+            <button type="button" class="eye-btn" data-eye="openPw" aria-label="Show master password"></button>
+          </span>
+        </label>
+        <button type="submit" class="btn primary full" id="openBtn" disabled>Unlock backup</button>
+      </form>
+
+      <p class="session-note">This vault lives only in this tab's memory. To keep it, export the
+        encrypted backup before you close the tab — importing that file is how you reopen it.</p>
+    </div>
+  </section>
+
+  <!-- ================= UNLOCKED ================= -->
+  <section id="vaultView" hidden aria-label="Your vault">
+    <div class="toolbar">
+      <span class="status-pill"><span class="dot"></span>Unlocked</span>
+      <span class="countdown" id="countdown" title="Time until auto-lock"></span>
+      <span class="spacer"></span>
+      <label>Auto-lock
+        <select id="autoLockSelect" aria-label="Auto-lock after inactivity">
+          <option value="60">1 min</option>
+          <option value="120">2 min</option>
+          <option value="300" selected>5 min</option>
+          <option value="600">10 min</option>
+          <option value="0">Never</option>
+        </select>
+      </label>
+      <button type="button" class="btn small" id="importBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        Import
+      </button>
+      <button type="button" class="btn small primary" id="exportBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0 4-4m-4 4-4-4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        Export backup
+      </button>
+      <button type="button" class="btn small" id="lockBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        Lock now
+      </button>
+      <input type="file" id="importInput" accept=".json,.vault,application/json" hidden>
+    </div>
+
+    <div class="dirty-banner" id="dirtyBanner" hidden>
+      <span><b>Unexported changes.</b> This vault exists only in this tab — export an encrypted
+        backup to keep your latest entries.</span>
+      <button type="button" class="btn small primary" id="dirtyExportBtn">Export now</button>
+    </div>
+
+    <div class="vault-grid">
+      <div>
+        <div class="stats" id="stats"></div>
+        <div class="search-row">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="searchInput" placeholder="Search site, username, notes…  ( / )" aria-label="Search credentials">
+          </div>
+          <button type="button" class="btn primary" id="addBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Add credential
+          </button>
+        </div>
+        <div class="chips" id="chips" aria-label="Filter by category"></div>
+        <div class="list-head">
+          <h2 id="listTitle">Credentials</h2>
+          <select id="sortSelect" aria-label="Sort credentials">
+            <option value="fav">Favorites first</option>
+            <option value="name">Name A–Z</option>
+            <option value="recent">Recently updated</option>
+          </select>
+        </div>
+        <div id="entryList"></div>
+      </div>
+
+      <aside>
+        <div class="card" aria-label="Password generator">
+          <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg>
+            Password generator</h2>
+          <p class="sub">Drawn from your device's cryptographic random source — never
+            <span class="mono">Math.random</span>.</p>
+          <div class="gen-output" id="genOutput" aria-live="polite"></div>
+          <div class="meter" id="genMeter" data-score="0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <p class="meter-label"><span>Strength: <b id="genStrength">—</b></span><span class="mono" id="genBits"></span></p>
+          <div class="slider-row">
+            <label for="genLength">Length</label>
+            <input type="range" id="genLength" min="8" max="64" value="20">
+            <output id="genLengthOut">20</output>
+          </div>
+          <div class="toggles" id="genToggles">
+            <button type="button" class="toggle" data-class="lower" aria-pressed="true"><span class="mono">abc</span>Lowercase</button>
+            <button type="button" class="toggle" data-class="upper" aria-pressed="true"><span class="mono">ABC</span>Uppercase</button>
+            <button type="button" class="toggle" data-class="digits" aria-pressed="true"><span class="mono">123</span>Numbers</button>
+            <button type="button" class="toggle" data-class="symbols" aria-pressed="true"><span class="mono">#$&amp;</span>Symbols</button>
+          </div>
+          <div class="gen-row">
+            <button type="button" class="btn" id="genRefresh">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4"/></svg>
+              Regenerate
+            </button>
+            <button type="button" class="btn" id="genCopy">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+              Copy
+            </button>
+          </div>
+          <button type="button" class="btn steel full" id="genUse" style="margin-top:8px">Use for a new credential</button>
+        </div>
+
+        <div class="card" aria-label="How the vault protects you">
+          <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+            How your vault is sealed</h2>
+          <p class="sub">The same recipe as the big password managers, in miniature.</p>
+          <ol class="how">
+            <li><span class="step">1</span><span><b>Derive.</b> <span>Your master password is stretched with PBKDF2-HMAC-SHA-256 (310,000 rounds + random salt) into a 256-bit key. Guessing gets expensive.</span></span></li>
+            <li><span class="step">2</span><span><b>Encrypt.</b> <span>The whole vault is sealed with AES-GCM-256 and a fresh random IV on every export.</span></span></li>
+            <li><span class="step">3</span><span><b>Authenticate.</b> <span>GCM's tag proves the file wasn't tampered with — a wrong password or one flipped byte and it refuses to open.</span></span></li>
+            <li><span class="step">4</span><span><b>Forget.</b> <span>Locking drops the key and entries from memory. Copied passwords clear from your clipboard after 20 seconds.</span></span></li>
+          </ol>
+          <button type="button" class="btn full" id="changePwBtn" style="margin-top:16px">Change master password</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<!-- ================= ENTRY MODAL ================= -->
+<div class="overlay" id="entryOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="entryModalTitle">
+    <h2 id="entryModalTitle">Add credential</h2>
+    <p class="sub">Stored only inside your encrypted vault.</p>
+    <p class="error" id="entryError" hidden></p>
+    <form id="entryForm" novalidate>
+      <div class="form-grid">
+        <label class="field span2"><span>Site or app name *</span>
+          <input type="text" id="fTitle" placeholder="e.g. GitHub" autocomplete="off">
+        </label>
+        <label class="field"><span>Username / email</span>
+          <input type="text" id="fUsername" placeholder="you@example.com" autocomplete="off">
+        </label>
+        <label class="field"><span>Category</span>
+          <select id="fCategory">
+            <option>Login</option><option>Email</option><option>Banking</option>
+            <option>Social</option><option>Work</option><option>Shopping</option><option>Other</option>
+          </select>
+        </label>
+        <label class="field span2"><span>Password *</span>
+          <span class="input-wrap">
+            <input type="password" id="fPassword" placeholder="The password for this account" autocomplete="off">
+            <button type="button" class="eye-btn" data-eye="fPassword" aria-label="Show password"></button>
+          </span>
+          <span class="meter" id="fMeter" data-score="0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="meter-label"><span>Strength: <b id="fStrength">—</b></span><span class="mono" id="fBits"></span></span>
+          <span class="pw-actions">
+            <button type="button" class="btn small" id="fGenerate">Generate strong password</button>
+            <button type="button" class="btn small ghost" id="fFav" aria-pressed="false">☆ Mark as favorite</button>
+          </span>
+        </label>
+        <label class="field span2"><span>Website URL</span>
+          <input type="url" id="fUrl" placeholder="https://example.com" autocomplete="off">
+        </label>
+        <label class="field span2"><span>Notes</span>
+          <textarea id="fNotes" placeholder="Recovery codes location, security question answers, anything worth sealing…"></textarea>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="entryCancel">Cancel</button>
+        <button type="submit" class="btn primary" id="entrySave">Save credential</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ================= CONFIRM MODAL ================= -->
+<div class="overlay" id="confirmOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Are you sure?</h2>
+    <p class="sub" id="confirmBody"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="confirmCancel">Cancel</button>
+      <button type="button" class="btn" id="confirmExtra" hidden></button>
+      <button type="button" class="btn danger" id="confirmOk">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= CHANGE MASTER MODAL ================= -->
+<div class="overlay" id="changeOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="changeTitle">
+    <h2 id="changeTitle">Change master password</h2>
+    <p class="sub">A fresh salt and key are derived. Backups you already exported still open with
+      the old password — export a new backup after changing.</p>
+    <p class="error" id="changeError" hidden></p>
+    <form id="changeForm" novalidate>
+      <label class="field"><span>New master password</span>
+        <span class="input-wrap">
+          <input type="password" id="changePw" autocomplete="new-password">
+          <button type="button" class="eye-btn" data-eye="changePw" aria-label="Show new master password"></button>
+        </span>
+      </label>
+      <div class="meter" id="changeMeter" data-score="0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <p class="meter-label"><span>Strength: <b id="changeStrength">—</b></span><span class="mono" id="changeBits"></span></p>
+      <label class="field" style="margin-top:14px"><span>Confirm new master password</span>
+        <span class="input-wrap">
+          <input type="password" id="changePw2" autocomplete="new-password">
+          <button type="button" class="eye-btn" data-eye="changePw2" aria-label="Show confirmation password"></button>
+        </span>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="changeCancel">Cancel</button>
+        <button type="submit" class="btn primary" id="changeSave">Change password</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+"use strict";
+var $ = function(s){ return document.querySelector(s); };
+var ITERATIONS = 310000;
+var CLIP_CLEAR_SEC = 20;
+
+var state = {
+  key:null, salt:null, iterations:ITERATIONS, entries:[], dirty:false,
+  filter:"All", query:"", sort:"fav", editingId:null, pendingBackup:null,
+  lastActivity:Date.now(), autoLockSec:300, revealed:{}, revealTimers:{},
+  clipTimer:null, clipCountdown:null, formFavorite:false, generated:""
+};
+
+/* ---------------- icons ---------------- */
+var EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+var EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 3.9M6.6 6.9C3.9 8.7 2 12 2 12s3.5 7 10 7c1.5 0 2.9-.4 4.1-1"/></svg>';
+var I = {
+  copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
+  eye:EYE, eyeOff:EYE_OFF,
+  edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5z"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/></svg>',
+  star:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.9l-5.4 2.8 1.1-6.1L3.2 9.4l6.1-.8z"/></svg>',
+  starFill:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.9l-5.4 2.8 1.1-6.1L3.2 9.4l6.1-.8z"/></svg>',
+  lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
+  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
+};
+document.querySelectorAll("[data-eye]").forEach(function(btn){
+  btn.innerHTML = EYE;
+  btn.addEventListener("click", function(){
+    var input = document.getElementById(btn.getAttribute("data-eye"));
+    var show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.innerHTML = show ? EYE_OFF : EYE;
+    input.focus();
+  });
+});
+
+/* dial ticks */
+(function(){
+  var g = $("#dialRotor"), NS = "http://www.w3.org/2000/svg";
+  for (var i=0;i<60;i++){
+    var a = i*6*Math.PI/180, big = i%5===0;
+    var r1 = big?74:80, r2 = 88;
+    var line = document.createElementNS(NS,"line");
+    line.setAttribute("x1",100+r1*Math.sin(a)); line.setAttribute("y1",100-r1*Math.cos(a));
+    line.setAttribute("x2",100+r2*Math.sin(a)); line.setAttribute("y2",100-r2*Math.cos(a));
+    line.setAttribute("stroke", big?"#d9a441":"rgba(255,255,255,.35)");
+    line.setAttribute("stroke-width", big?3:1.6); line.setAttribute("stroke-linecap","round");
+    g.appendChild(line);
+    if (big){
+      var t = document.createElementNS(NS,"text");
+      var rn = 63;
+      t.setAttribute("x",100+rn*Math.sin(a)); t.setAttribute("y",100-rn*Math.cos(a)+4);
+      t.setAttribute("text-anchor","middle"); t.setAttribute("fill","rgba(255,255,255,.75)");
+      t.setAttribute("font-size","10"); t.setAttribute("font-family","IBM Plex Mono,monospace");
+      t.textContent = String(i/5*10);
+      g.appendChild(t);
+    }
+  }
+})();
+
+/* ---------------- crypto ---------------- */
+var enc = new TextEncoder(), dec = new TextDecoder();
+function b64(bytes){
+  var s="", CH=0x8000;
+  for (var i=0;i<bytes.length;i+=CH) s += String.fromCharCode.apply(null, bytes.subarray(i,i+CH));
+  return btoa(s);
+}
+function unb64(str){
+  var bin = atob(str), out = new Uint8Array(bin.length);
+  for (var i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function deriveKey(password, salt, iterations){
+  return crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"])
+    .then(function(base){
+      return crypto.subtle.deriveKey(
+        {name:"PBKDF2", salt:salt, iterations:iterations, hash:"SHA-256"},
+        base, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+    });
+}
+function encryptVault(){
+  var iv = crypto.getRandomValues(new Uint8Array(12));
+  var payload = JSON.stringify({version:1, entries:state.entries});
+  return crypto.subtle.encrypt({name:"AES-GCM", iv:iv}, state.key, enc.encode(payload))
+    .then(function(ct){
+      return {
+        format:"password-vault-backup", version:1,
+        kdf:{name:"PBKDF2", hash:"SHA-256", iterations:state.iterations, salt:b64(state.salt)},
+        cipher:{name:"AES-GCM", iv:b64(iv)},
+        ciphertext:b64(new Uint8Array(ct)),
+        exportedAt:new Date().toISOString()
+      };
+    });
+}
+function decryptBackup(backup, password){
+  if (!backup || backup.format !== "password-vault-backup" || !backup.kdf || !backup.cipher || !backup.ciphertext)
+    return Promise.reject(new Error("not-a-backup"));
+  var salt = unb64(backup.kdf.salt), iv = unb64(backup.cipher.iv);
+  var iterations = backup.kdf.iterations || ITERATIONS;
+  return deriveKey(password, salt, iterations).then(function(key){
+    return crypto.subtle.decrypt({name:"AES-GCM", iv:iv}, key, unb64(backup.ciphertext))
+      .then(function(pt){
+        var data = JSON.parse(dec.decode(pt));
+        return {key:key, salt:salt, iterations:iterations, entries:Array.isArray(data.entries)?data.entries:[]};
+      });
+  });
+}
+
+/* self-test: prove encrypt/decrypt round-trip before anything else */
+(function(){
+  var el = $("#selfTest");
+  if (!window.crypto || !crypto.subtle){
+    el.classList.add("bad");
+    el.querySelector("span:last-child").textContent = "WebCrypto unavailable — open this page over HTTPS or localhost.";
+    $("#createBtn").disabled = true;
+    return;
+  }
+  crypto.subtle.generateKey({name:"AES-GCM", length:256}, false, ["encrypt","decrypt"])
+    .then(function(k){
+      var iv = crypto.getRandomValues(new Uint8Array(12));
+      return crypto.subtle.encrypt({name:"AES-GCM", iv:iv}, k, enc.encode("vault-self-test"))
+        .then(function(ct){ return crypto.subtle.decrypt({name:"AES-GCM", iv:iv}, k, ct); });
+    })
+    .then(function(pt){
+      if (dec.decode(pt) === "vault-self-test")
+        el.querySelector("span:last-child").textContent = "WebCrypto AES-GCM self-test passed in your browser";
+    })
+    .catch(function(){
+      el.classList.add("bad");
+      el.querySelector("span:last-child").textContent = "WebCrypto self-test failed in this browser.";
+    });
+})();
+
+/* ---------------- strength ---------------- */
+var COMMON = ["password","123456","qwerty","letmein","admin","welcome","iloveyou","monkey",
+  "dragon","football","sunshine","princess","abc123","111111","000000","trustno1","starwars"];
+function strength(pw){
+  if (!pw) return {bits:0, score:0, label:"—"};
+  var pool = 0;
+  if (/[a-z]/.test(pw)) pool += 26;
+  if (/[A-Z]/.test(pw)) pool += 26;
+  if (/[0-9]/.test(pw)) pool += 10;
+  if (/[^A-Za-z0-9 ]/.test(pw)) pool += 33;
+  if (/ /.test(pw)) pool += 1;
+  var bits = pw.length * Math.log2(Math.max(pool,2));
+  var lower = pw.toLowerCase();
+  COMMON.forEach(function(w){ if (lower.indexOf(w) !== -1) bits -= 28; });
+  if (/(.)\1{2,}/.test(pw)) bits -= 10;
+  if (/^(.)\1*$/.test(pw)) bits = Math.min(bits, 8);
+  var seq = "abcdefghijklmnopqrstuvwxyz0123456789";
+  for (var i=0;i+3<pw.length;i++){
+    var chunk = lower.slice(i,i+4);
+    if (seq.indexOf(chunk) !== -1 || seq.split("").reverse().join("").indexOf(chunk) !== -1){ bits -= 8; break; }
+  }
+  if (/^\d+$/.test(pw)) bits = Math.min(bits, pw.length*3.32);
+  bits = Math.max(0, Math.round(bits));
+  var score = bits < 36 ? 0 : bits < 55 ? 1 : bits < 75 ? 2 : bits < 100 ? 3 : 4;
+  var labels = ["Weak","Fair","Strong","Excellent","Fortress"];
+  return {bits:bits, score:score, label:labels[score]};
+}
+function paintMeter(meterEl, labelEl, bitsEl, pw){
+  var s = strength(pw);
+  meterEl.setAttribute("data-score", s.score);
+  Array.prototype.forEach.call(meterEl.children, function(bar, i){
+    bar.className = pw && i <= s.score ? "on" : "";
+  });
+  labelEl.textContent = pw ? s.label : "—";
+  bitsEl.textContent = pw ? "~" + s.bits + " bits of entropy" : "";
+  return s;
+}
+
+/* ---------------- generator ---------------- */
+var CLASSES = {
+  lower:"abcdefghjkmnpqrstuvwxyz",
+  upper:"ABCDEFGHJKMNPQRSTUVWXYZ",
+  digits:"23456789",
+  symbols:"!@#$%^&*()-_=+[]{}<>?"
+};
+function secureIndex(max){
+  var limit = Math.floor(256/max)*max, buf = new Uint8Array(1);
+  do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+  return buf[0] % max;
+}
+function generatePassword(length, enabled){
+  var sets = enabled.map(function(k){ return CLASSES[k]; });
+  if (!sets.length) sets = [CLASSES.lower];
+  var all = sets.join(""), chars = [];
+  sets.forEach(function(set){ chars.push(set[secureIndex(set.length)]); });
+  while (chars.length < length) chars.push(all[secureIndex(all.length)]);
+  for (var i=chars.length-1;i>0;i--){
+    var j = secureIndex(i+1), tmp = chars[i]; chars[i] = chars[j]; chars[j] = tmp;
+  }
+  return chars.slice(0, Math.max(length, sets.length)).join("");
+}
+function enabledClasses(){
+  var out = [];
+  document.querySelectorAll("#genToggles .toggle").forEach(function(t){
+    if (t.getAttribute("aria-pressed") === "true") out.push(t.getAttribute("data-class"));
+  });
+  return out;
+}
+function refreshGenerator(){
+  var len = parseInt($("#genLength").value, 10);
+  $("#genLengthOut").textContent = len;
+  state.generated = generatePassword(len, enabledClasses());
+  $("#genOutput").textContent = state.generated;
+  paintMeter($("#genMeter"), $("#genStrength"), $("#genBits"), state.generated);
+}
+$("#genLength").addEventListener("input", refreshGenerator);
+$("#genRefresh").addEventListener("click", refreshGenerator);
+document.querySelectorAll("#genToggles .toggle").forEach(function(t){
+  t.addEventListener("click", function(){
+    var on = t.getAttribute("aria-pressed") === "true";
+    if (on && enabledClasses().length === 1){ toast("Keep at least one character type on."); return; }
+    t.setAttribute("aria-pressed", String(!on));
+    refreshGenerator();
+  });
+});
+$("#genCopy").addEventListener("click", function(){ copySecret(state.generated, "Generated password"); });
+$("#genUse").addEventListener("click", function(){
+  openEntryModal(null);
+  $("#fPassword").value = state.generated;
+  paintMeter($("#fMeter"), $("#fStrength"), $("#fBits"), state.generated);
+  $("#fTitle").focus();
+});
+
+/* ---------------- toast & clipboard ---------------- */
+var toastTimer = null;
+function toast(msg, ms){
+  var el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove("show"); }, ms || 3400);
+}
+function writeClipboard(text){
+  if (navigator.clipboard && navigator.clipboard.writeText)
+    return navigator.clipboard.writeText(text);
+  return new Promise(function(resolve, reject){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); resolve(); } catch(e){ reject(e); }
+    document.body.removeChild(ta);
+  });
+}
+function copySecret(text, label){
+  if (!text){ toast("Nothing to copy yet."); return; }
+  writeClipboard(text).then(function(){
+    clearTimeout(state.clipTimer); clearInterval(state.clipCountdown);
+    var left = CLIP_CLEAR_SEC;
+    toast(label + " copied — clipboard clears in " + left + "s", 21000);
+    state.clipCountdown = setInterval(function(){
+      left--;
+      if (left > 0) $("#toast").textContent = label + " copied — clipboard clears in " + left + "s";
+    }, 1000);
+    state.clipTimer = setTimeout(function(){
+      clearInterval(state.clipCountdown);
+      writeClipboard("").catch(function(){});
+      toast("Clipboard cleared.");
+    }, CLIP_CLEAR_SEC*1000);
+  }).catch(function(){ toast("Copy was blocked by the browser — reveal and copy manually."); });
+}
+
+/* ---------------- view switching ---------------- */
+function setDirty(d){
+  state.dirty = d;
+  $("#dirtyBanner").hidden = !d;
+}
+function enterVault(entries, key, salt, iterations, dirty){
+  state.entries = entries; state.key = key; state.salt = salt; state.iterations = iterations;
+  state.revealed = {}; state.filter = "All"; state.query = ""; $("#searchInput").value = "";
+  $("#dialWrap").classList.add("unlocking");
+  setTimeout(function(){
+    $("#lockedView").hidden = true;
+    $("#vaultView").hidden = false;
+    window.scrollTo(0,0);
+    $("#dialWrap").classList.remove("unlocking");
+    setDirty(dirty);
+    touchActivity();
+    refreshGenerator();
+    render();
+  }, 650);
+}
+function lockVault(reason){
+  Object.keys(state.revealTimers).forEach(function(k){ clearTimeout(state.revealTimers[k]); });
+  clearTimeout(state.clipTimer); clearInterval(state.clipCountdown);
+  writeClipboard("").catch(function(){});
+  state.key = null; state.salt = null; state.entries = []; state.revealed = {};
+  state.pendingBackup = null; setDirty(false);
+  ["createPw","createPw2","openPw","changePw","changePw2"].forEach(function(id){
+    document.getElementById(id).value = "";
+  });
+  paintMeter($("#createMeter"), $("#createStrength"), $("#createBits"), "");
+  $("#dropTitle").textContent = "Tap to choose backup file";
+  $("#dropName").textContent = "or drag & drop it here";
+  $("#openBtn").disabled = true;
+  $("#entryList").innerHTML = "";
+  closeAllModals();
+  $("#vaultView").hidden = true;
+  $("#lockedView").hidden = false;
+  window.scrollTo(0,0);
+  toast(reason || "Vault locked. Key dropped from memory.");
+}
+$("#lockBtn").addEventListener("click", function(){
+  if (!state.dirty){ lockVault(); return; }
+  showConfirm({
+    title:"Lock with unexported changes?",
+    body:"Your latest changes exist only in this tab. Locking now discards them — export an encrypted backup first to keep them.",
+    okLabel:"Lock & discard", extraLabel:"Export, then lock",
+    onOk:function(){ lockVault(); },
+    onExtra:function(){ exportBackup().then(function(){ lockVault("Backup exported and vault locked."); }); }
+  });
+});
+
+/* auto-lock */
+function touchActivity(){ state.lastActivity = Date.now(); }
+["pointerdown","keydown","touchstart","wheel"].forEach(function(ev){
+  document.addEventListener(ev, touchActivity, {passive:true});
+});
+$("#autoLockSelect").addEventListener("change", function(e){
+  state.autoLockSec = parseInt(e.target.value, 10);
+  touchActivity();
+  toast(state.autoLockSec ? "Auto-lock set to " + e.target.selectedOptions[0].textContent + " of inactivity."
+                           : "Auto-lock off — remember to lock manually.");
+});
+setInterval(function(){
+  if (!state.key) return;
+  var el = $("#countdown");
+  if (!state.autoLockSec){ el.textContent = "auto-lock off"; el.classList.remove("urgent"); return; }
+  var left = state.autoLockSec - Math.floor((Date.now()-state.lastActivity)/1000);
+  if (left <= 0){ lockVault("Auto-locked after inactivity."); return; }
+  var m = Math.floor(left/60), s = left%60;
+  el.textContent = "locks in " + m + ":" + (s<10?"0":"") + s;
+  el.classList.toggle("urgent", left <= 15);
+}, 1000);
+window.addEventListener("beforeunload", function(e){
+  if (state.key && state.dirty){ e.preventDefault(); e.returnValue = ""; }
+});
+
+/* ---------------- create / open ---------------- */
+function showTab(create){
+  $("#tabCreate").setAttribute("aria-selected", String(create));
+  $("#tabOpen").setAttribute("aria-selected", String(!create));
+  $("#createForm").hidden = !create;
+  $("#openForm").hidden = create;
+}
+$("#tabCreate").addEventListener("click", function(){ showTab(true); });
+$("#tabOpen").addEventListener("click", function(){ showTab(false); });
+
+$("#createPw").addEventListener("input", function(e){
+  paintMeter($("#createMeter"), $("#createStrength"), $("#createBits"), e.target.value);
+});
+function masterProblem(pw, pw2){
+  if (pw.length < 8) return "Use at least 8 characters — a passphrase of 4+ words is stronger and easier to remember.";
+  if (strength(pw).score === 0) return "That master password is too weak to guard everything else. Add words, length, or variety.";
+  if (pw !== pw2) return "The two passwords don't match.";
+  return null;
+}
+function formError(id, msg){
+  var el = $(id);
+  if (!msg){ el.hidden = true; return; }
+  el.textContent = msg; el.hidden = false;
+  var card = $("#authCard");
+  card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+}
+$("#createForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  var pw = $("#createPw").value, pw2 = $("#createPw2").value;
+  var problem = masterProblem(pw, pw2);
+  if (problem){ formError("#createError", problem); return; }
+  formError("#createError", null);
+  var btn = $("#createBtn");
+  btn.disabled = true; btn.textContent = "Deriving key (310,000 rounds)…";
+  var salt = crypto.getRandomValues(new Uint8Array(16));
+  deriveKey(pw, salt, ITERATIONS).then(function(key){
+    btn.disabled = false; btn.textContent = "Create vault & unlock";
+    enterVault([], key, salt, ITERATIONS, false);
+    toast("Vault created. Add your first credential, then export a backup.");
+  }).catch(function(){
+    btn.disabled = false; btn.textContent = "Create vault & unlock";
+    formError("#createError", "Key derivation failed in this browser.");
+  });
+});
+
+function readBackupFile(file, onReady, onError){
+  if (!file) return;
+  file.text().then(function(text){
+    var parsed;
+    try { parsed = JSON.parse(text); } catch(err){ onError("That file isn't a vault backup (invalid JSON)."); return; }
+    if (!parsed || parsed.format !== "password-vault-backup"){
+      onError("That file isn't a Password Vault backup."); return;
+    }
+    onReady(parsed, file.name);
+  }).catch(function(){ onError("Couldn't read that file."); });
+}
+$("#dropZone").addEventListener("click", function(){ $("#fileInput").click(); });
+$("#fileInput").addEventListener("change", function(e){
+  readBackupFile(e.target.files[0], function(backup, name){
+    state.pendingBackup = backup;
+    $("#dropTitle").textContent = "Backup ready to unlock";
+    $("#dropName").textContent = name + (backup.exportedAt ? " · exported " + new Date(backup.exportedAt).toLocaleDateString() : "");
+    $("#openBtn").disabled = false;
+    formError("#openError", null);
+    $("#openPw").focus();
+  }, function(msg){ formError("#openError", msg); });
+  e.target.value = "";
+});
+["dragover","dragleave","drop"].forEach(function(ev){
+  $("#dropZone").addEventListener(ev, function(e){
+    e.preventDefault();
+    $("#dropZone").classList.toggle("drag", ev === "dragover");
+    if (ev === "drop"){
+      var file = e.dataTransfer.files[0];
+      readBackupFile(file, function(backup, name){
+        state.pendingBackup = backup;
+        $("#dropTitle").textContent = "Backup ready to unlock";
+        $("#dropName").textContent = name;
+        $("#openBtn").disabled = false;
+        formError("#openError", null);
+      }, function(msg){ formError("#openError", msg); });
+    }
+  });
+});
+$("#openForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  if (!state.pendingBackup){ formError("#openError", "Choose your backup file first."); return; }
+  var pw = $("#openPw").value;
+  if (!pw){ formError("#openError", "Enter the master password for this backup."); return; }
+  var btn = $("#openBtn");
+  btn.disabled = true; btn.textContent = "Deriving key & decrypting…";
+  decryptBackup(state.pendingBackup, pw).then(function(res){
+    btn.disabled = false; btn.textContent = "Unlock backup";
+    formError("#openError", null);
+    enterVault(res.entries, res.key, res.salt, res.iterations, false);
+    toast("Backup opened — " + res.entries.length + (res.entries.length===1?" credential":" credentials") + " inside.");
+  }).catch(function(){
+    btn.disabled = false; btn.textContent = "Unlock backup";
+    formError("#openError", "Couldn't open that backup. Wrong master password, or the file was changed — AES-GCM refuses both.");
+  });
+});
+
+/* ---------------- export / import while unlocked ---------------- */
+function exportBackup(){
+  return encryptVault().then(function(backup){
+    var blob = new Blob([JSON.stringify(backup, null, 2)], {type:"application/json"});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    var d = new Date(), stamp = d.getFullYear() + "-" +
+      String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+    a.href = url; a.download = "password-vault-backup-" + stamp + ".vault.json";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    setDirty(false);
+    toast("Encrypted backup exported. Only your master password can open it.");
+  }).catch(function(){ toast("Export failed in this browser."); });
+}
+$("#exportBtn").addEventListener("click", exportBackup);
+$("#dirtyExportBtn").addEventListener("click", exportBackup);
+$("#importBtn").addEventListener("click", function(){
+  showConfirm({
+    title:"Replace this vault with a backup?",
+    body:"Importing opens a backup file and replaces what's currently in this tab. Export first if you have unexported changes you want to keep.",
+    okLabel:"Choose backup file", neutral:true,
+    onOk:function(){ $("#importInput").click(); }
+  });
+});
+$("#importInput").addEventListener("change", function(e){
+  var file = e.target.files[0]; e.target.value = "";
+  readBackupFile(file, function(backup, name){
+    /* Reuse the lock-screen unlock flow for the imported backup. */
+    state.pendingBackup = backup;
+    showTab(false);
+    $("#dropTitle").textContent = "Backup ready to unlock";
+    $("#dropName").textContent = name;
+    $("#openBtn").disabled = false;
+    lockVaultKeepBackup();
+    toast("Enter that backup's master password to open it.");
+  }, function(msg){ toast(msg); });
+});
+function lockVaultKeepBackup(){
+  var backup = state.pendingBackup;
+  lockVault("Vault locked.");
+  state.pendingBackup = backup;
+  showTab(false);
+  $("#openBtn").disabled = false;
+  $("#openPw").focus();
+}
+
+/* ---------------- change master password ---------------- */
+$("#changePw").addEventListener("input", function(e){
+  paintMeter($("#changeMeter"), $("#changeStrength"), $("#changeBits"), e.target.value);
+});
+$("#changePwBtn").addEventListener("click", function(){
+  $("#changeOverlay").hidden = false;
+  $("#changePw").focus();
+});
+$("#changeCancel").addEventListener("click", function(){ $("#changeOverlay").hidden = true; });
+$("#changeForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  var pw = $("#changePw").value, pw2 = $("#changePw2").value;
+  var problem = masterProblem(pw, pw2);
+  var err = $("#changeError");
+  if (problem){ err.textContent = problem; err.hidden = false; return; }
+  err.hidden = true;
+  var btn = $("#changeSave");
+  btn.disabled = true; btn.textContent = "Deriving new key…";
+  var salt = crypto.getRandomValues(new Uint8Array(16));
+  deriveKey(pw, salt, ITERATIONS).then(function(key){
+    state.key = key; state.salt = salt; state.iterations = ITERATIONS;
+    $("#changePw").value = ""; $("#changePw2").value = "";
+    paintMeter($("#changeMeter"), $("#changeStrength"), $("#changeBits"), "");
+    btn.disabled = false; btn.textContent = "Change password";
+    $("#changeOverlay").hidden = true;
+    setDirty(true);
+    toast("Master password changed. Export a fresh backup — old backups still use the old password.");
+  });
+});
+
+/* ---------------- entries CRUD ---------------- */
+function esc(s){
+  return String(s==null?"":s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function uid(){
+  var b = crypto.getRandomValues(new Uint8Array(8));
+  return Array.prototype.map.call(b, function(x){ return x.toString(16).padStart(2,"0"); }).join("");
+}
+function monogramColor(title){
+  var h = 0;
+  for (var i=0;i<title.length;i++) h = (h*31 + title.charCodeAt(i)) % 360;
+  return "hsl(" + h + " 45% 38%)";
+}
+function safeUrl(url){
+  if (!url) return null;
+  var u = url.trim();
+  if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+  try { var parsed = new URL(u); return (parsed.protocol==="http:"||parsed.protocol==="https:") ? parsed.href : null; }
+  catch(e){ return null; }
+}
+function visibleEntries(){
+  var q = state.query.trim().toLowerCase();
+  var list = state.entries.filter(function(en){
+    if (state.filter === "Favorites" && !en.favorite) return false;
+    if (state.filter !== "All" && state.filter !== "Favorites" && en.category !== state.filter) return false;
+    if (!q) return true;
+    return [en.title,en.username,en.url,en.category,en.notes].join(" ").toLowerCase().indexOf(q) !== -1;
+  });
+  list.sort(function(a,b){
+    if (state.sort === "recent") return (b.updatedAt||0)-(a.updatedAt||0);
+    if (state.sort === "fav" && !!a.favorite !== !!b.favorite) return a.favorite ? -1 : 1;
+    return a.title.localeCompare(b.title);
+  });
+  return list;
+}
+function renderStats(){
+  var weak = state.entries.filter(function(en){ return strength(en.password).score <= 1; }).length;
+  var seen = {}, reused = 0;
+  state.entries.forEach(function(en){
+    if (seen[en.password]) reused++; else seen[en.password] = true;
+  });
+  var favs = state.entries.filter(function(en){ return en.favorite; }).length;
+  $("#stats").innerHTML =
+    '<div class="stat"><div class="n">' + state.entries.length + '</div><div class="t">credentials sealed</div></div>' +
+    '<div class="stat"><div class="n">' + favs + '</div><div class="t">favorites</div></div>' +
+    '<div class="stat' + ((weak||reused) ? " alert" : "") + '"><div class="n">' + (weak+reused) + '</div><div class="t">' +
+      (weak||reused ? weak + " weak · " + reused + " reused — worth fixing" : "weak or reused passwords") +
+    '</div></div>';
+}
+function renderChips(){
+  var cats = ["All","Favorites"];
+  state.entries.forEach(function(en){ if (cats.indexOf(en.category) === -1) cats.push(en.category); });
+  if (cats.indexOf(state.filter) === -1) state.filter = "All";
+  $("#chips").innerHTML = cats.map(function(c){
+    return '<button type="button" class="chip" data-filter="' + esc(c) + '" aria-pressed="' +
+      String(state.filter===c) + '">' + esc(c) + "</button>";
+  }).join("");
+  document.querySelectorAll("#chips .chip").forEach(function(chip){
+    chip.addEventListener("click", function(){
+      state.filter = chip.getAttribute("data-filter");
+      render();
+    });
+  });
+}
+function render(){
+  renderStats(); renderChips();
+  var list = visibleEntries();
+  $("#listTitle").textContent = state.query || state.filter !== "All"
+    ? list.length + " matching" : "Credentials";
+  var box = $("#entryList");
+  if (!state.entries.length){
+    box.innerHTML =
+      '<div class="empty">' + I.lock +
+      "<h3>Nothing sealed yet</h3>" +
+      "<p>Add your first credential — a site, its username, and a password. " +
+      "Then export an encrypted backup so you can reopen this vault later.</p>" +
+      '<button type="button" class="btn primary" id="emptyAdd">Add your first credential</button></div>';
+    $("#emptyAdd").addEventListener("click", function(){ openEntryModal(null); });
+    return;
+  }
+  if (!list.length){
+    box.innerHTML =
+      '<div class="empty">' + I.search +
+      "<h3>No matches</h3><p>Nothing in the vault matches that search or filter.</p>" +
+      '<button type="button" class="btn" id="clearSearch">Clear search &amp; filters</button></div>';
+    $("#clearSearch").addEventListener("click", function(){
+      state.query = ""; $("#searchInput").value = ""; state.filter = "All"; render();
+    });
+    return;
+  }
+  box.innerHTML = list.map(function(en){
+    var s = strength(en.password);
+    var badgeClass = s.score <= 1 ? "weak" : s.score === 2 ? "fair" : "good";
+    var url = safeUrl(en.url);
+    var revealed = !!state.revealed[en.id];
+    var updated = en.updatedAt ? new Date(en.updatedAt).toLocaleDateString(undefined,
+      {day:"numeric",month:"short",year:"numeric"}) : "";
+    return '<article class="entry" data-id="' + en.id + '">' +
+      '<div class="entry-top">' +
+        '<div class="monogram" style="background:' + monogramColor(en.title) + '" aria-hidden="true">' +
+          esc((en.title.trim()[0]||"?").toUpperCase()) + "</div>" +
+        '<div class="entry-main">' +
+          '<div class="entry-title">' +
+            (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(en.title) + "</a>"
+                 : esc(en.title)) +
+            '<span class="cat-tag">' + esc(en.category) + "</span></div>" +
+          (en.username ? '<div class="entry-user">' + esc(en.username) + "</div>" : "") +
+          '<div class="entry-pass">' + (revealed ? esc(en.password) : "••••••••••••") + "</div>" +
+          (en.notes ? '<div class="entry-notes">' + esc(en.notes) + "</div>" : "") +
+          '<div class="entry-meta"><span class="badge ' + badgeClass + '">' + s.label +
+            " · ~" + s.bits + ' bits</span>' +
+            (updated ? "<span>Updated " + updated + "</span>" : "") + "</div>" +
+        "</div>" +
+        '<button type="button" class="icon-btn fav" data-act="fav" aria-pressed="' + String(!!en.favorite) +
+          '" aria-label="' + (en.favorite?"Remove from favorites":"Mark as favorite") + '" title="Favorite">' +
+          (en.favorite ? I.starFill : I.star) + "</button>" +
+      "</div>" +
+      '<div class="entry-actions">' +
+        '<button type="button" class="btn small" data-act="copy-pass">' + I.copy + "Copy password</button>" +
+        (en.username ? '<button type="button" class="btn small" data-act="copy-user">' + I.copy + "Copy username</button>" : "") +
+        '<button type="button" class="btn small ghost" data-act="reveal">' +
+          (revealed ? I.eyeOff + "Hide" : I.eye + "Reveal") + "</button>" +
+        '<button type="button" class="btn small ghost" data-act="edit">' + I.edit + "Edit</button>" +
+        '<button type="button" class="btn small ghost" data-act="delete">' + I.trash + "Delete</button>" +
+      "</div></article>";
+  }).join("");
+  box.querySelectorAll(".entry").forEach(function(card){
+    var id = card.getAttribute("data-id");
+    card.querySelectorAll("[data-act]").forEach(function(btn){
+      btn.addEventListener("click", function(){ entryAction(id, btn.getAttribute("data-act")); });
+    });
+  });
+}
+function findEntry(id){
+  return state.entries.filter(function(en){ return en.id === id; })[0];
+}
+function entryAction(id, act){
+  var en = findEntry(id);
+  if (!en) return;
+  if (act === "copy-pass") copySecret(en.password, en.title + " password");
+  else if (act === "copy-user") copySecret(en.username, en.title + " username");
+  else if (act === "reveal"){
+    if (state.revealed[id]){
+      delete state.revealed[id]; clearTimeout(state.revealTimers[id]);
+    } else {
+      state.revealed[id] = true;
+      clearTimeout(state.revealTimers[id]);
+      state.revealTimers[id] = setTimeout(function(){
+        delete state.revealed[id]; if (state.key) render();
+      }, 15000);
+    }
+    render();
+  }
+  else if (act === "fav"){
+    en.favorite = !en.favorite; en.updatedAt = Date.now();
+    setDirty(true); render();
+  }
+  else if (act === "edit") openEntryModal(en);
+  else if (act === "delete"){
+    showConfirm({
+      title:'Delete "' + en.title + '"?',
+      body:"This removes the credential from the vault in this tab. Backups you already exported still contain it until you export a fresh one.",
+      okLabel:"Delete credential",
+      onOk:function(){
+        state.entries = state.entries.filter(function(x){ return x.id !== id; });
+        delete state.revealed[id];
+        setDirty(true); render();
+        toast(en.title + " deleted. Export a fresh backup to seal the change.");
+      }
+    });
+  }
+}
+$("#searchInput").addEventListener("input", function(e){
+  state.query = e.target.value; render();
+});
+$("#sortSelect").addEventListener("change", function(e){
+  state.sort = e.target.value; render();
+});
+document.addEventListener("keydown", function(e){
+  var tag = (document.activeElement || {}).tagName;
+  var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  if (state.key && !typing && (e.key === "/" || ((e.metaKey||e.ctrlKey) && e.key.toLowerCase() === "k"))){
+    e.preventDefault(); $("#searchInput").focus();
+  }
+  if (e.key === "Escape") closeAllModals();
+});
+
+/* entry modal */
+function openEntryModal(en){
+  state.editingId = en ? en.id : null;
+  state.formFavorite = en ? !!en.favorite : false;
+  $("#entryModalTitle").textContent = en ? "Edit credential" : "Add credential";
+  $("#entrySave").textContent = en ? "Save changes" : "Save credential";
+  $("#entryError").hidden = true;
+  $("#fTitle").value = en ? en.title : "";
+  $("#fUsername").value = en ? en.username : "";
+  $("#fPassword").value = en ? en.password : "";
+  $("#fPassword").type = "password";
+  $("#fCategory").value = en ? en.category : "Login";
+  $("#fUrl").value = en ? en.url : "";
+  $("#fNotes").value = en ? en.notes : "";
+  paintFavButton();
+  paintMeter($("#fMeter"), $("#fStrength"), $("#fBits"), $("#fPassword").value);
+  $("#entryOverlay").hidden = false;
+  setTimeout(function(){ $("#fTitle").focus(); }, 30);
+}
+function paintFavButton(){
+  var b = $("#fFav");
+  b.setAttribute("aria-pressed", String(state.formFavorite));
+  b.textContent = state.formFavorite ? "★ Favorite" : "☆ Mark as favorite";
+}
+$("#fFav").addEventListener("click", function(){
+  state.formFavorite = !state.formFavorite; paintFavButton();
+});
+$("#fPassword").addEventListener("input", function(e){
+  paintMeter($("#fMeter"), $("#fStrength"), $("#fBits"), e.target.value);
+});
+$("#fGenerate").addEventListener("click", function(){
+  var pw = generatePassword(20, ["lower","upper","digits","symbols"]);
+  $("#fPassword").value = pw;
+  paintMeter($("#fMeter"), $("#fStrength"), $("#fBits"), pw);
+  toast("Generated a 20-character password for this entry.");
+});
+$("#addBtn").addEventListener("click", function(){ openEntryModal(null); });
+$("#entryCancel").addEventListener("click", function(){ $("#entryOverlay").hidden = true; });
+$("#entryForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  var title = $("#fTitle").value.trim(), password = $("#fPassword").value;
+  var err = $("#entryError");
+  if (!title || !password){
+    err.textContent = "A site name and a password are both required.";
+    err.hidden = false; return;
+  }
+  err.hidden = true;
+  var data = {
+    title:title, username:$("#fUsername").value.trim(), password:password,
+    category:$("#fCategory").value, url:$("#fUrl").value.trim(),
+    notes:$("#fNotes").value.trim(), favorite:state.formFavorite, updatedAt:Date.now()
+  };
+  if (state.editingId){
+    var en = findEntry(state.editingId);
+    Object.assign(en, data);
+    toast(title + " updated.");
+  } else {
+    data.id = uid(); data.createdAt = Date.now();
+    state.entries.push(data);
+    toast(title + " sealed in the vault.");
+  }
+  $("#entryOverlay").hidden = true;
+  setDirty(true); render();
+});
+
+/* ---------------- confirm modal ---------------- */
+var confirmHandlers = {};
+function showConfirm(opts){
+  $("#confirmTitle").textContent = opts.title;
+  $("#confirmBody").textContent = opts.body;
+  var ok = $("#confirmOk"), extra = $("#confirmExtra");
+  ok.textContent = opts.okLabel || "Confirm";
+  ok.className = "btn " + (opts.neutral ? "primary" : "danger");
+  if (opts.extraLabel){
+    extra.hidden = false; extra.textContent = opts.extraLabel;
+  } else extra.hidden = true;
+  confirmHandlers = {ok:opts.onOk, extra:opts.onExtra};
+  $("#confirmOverlay").hidden = false;
+  ok.focus();
+}
+$("#confirmCancel").addEventListener("click", function(){ $("#confirmOverlay").hidden = true; });
+$("#confirmOk").addEventListener("click", function(){
+  $("#confirmOverlay").hidden = true;
+  if (confirmHandlers.ok) confirmHandlers.ok();
+});
+$("#confirmExtra").addEventListener("click", function(){
+  $("#confirmOverlay").hidden = true;
+  if (confirmHandlers.extra) confirmHandlers.extra();
+});
+function closeAllModals(){
+  ["entryOverlay","confirmOverlay","changeOverlay"].forEach(function(id){
+    document.getElementById(id).hidden = true;
+  });
+}
+["entryOverlay","confirmOverlay","changeOverlay"].forEach(function(id){
+  var ov = document.getElementById(id);
+  ov.addEventListener("click", function(e){ if (e.target === ov) ov.hidden = true; });
+});
+
+refreshGenerator();
+})();
+</script>
+</body>
+</html>
